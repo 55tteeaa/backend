@@ -16,6 +16,7 @@ enum BookingStatus {
   PENDING
   APPROVED
   REJECTED
+  CANCELLED
 }
 
 model User {
@@ -24,6 +25,8 @@ model User {
   email      String    @unique
   department String
   role       Role      @default(STUDENT)
+  passwordHash       String?
+  mustChangePassword Boolean   @default(false)
   bookings   Booking[]
 }
 

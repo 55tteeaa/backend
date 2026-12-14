@@ -1,9 +1,78 @@
 import { PrismaClient } from '@prisma/client';
+import dotenv from 'dotenv';
+import { hashPassword, isValidPassword } from '../src/modules/auth/password.js';
+dotenv.config();
 const prisma = new PrismaClient();
+const demoUserPassword = 'CampusDemo2026!';
+
+function getUpcomingWeekdays(count) {
+  const weekdays = [];
+  const date = new Date();
+  date.setUTCHours(0, 0, 0, 0);
+  date.setUTCDate(date.getUTCDate() + 1);
+  while (weekdays.length < count) {
+    if (date.getUTCDay() !== 0 && date.getUTCDay() !== 6) {
+      weekdays.push(date.toISOString().slice(0, 10));
+    }
+    date.setUTCDate(date.getUTCDate() + 1);
+  }
+  return weekdays;
+}
 
 async function main() {
+  const adminEmail = 'elena.rusu@usv.ro';
+  const demoStudentEmails = [
+    'andrei.popescu@student.usv.ro',
+    'maria.ionescu@student.usv.ro',
+    'radu.munteanu@student.usv.ro',
+    'ioana.stefanescu@student.usv.ro',
+    'vlad.danila@student.usv.ro',
+    'anamaria.cretu@student.usv.ro',
+  ];
+  const initialAdminPassword = process.env.INITIAL_ADMIN_PASSWORD;
+  const existingAdmin = await prisma.user.findUnique({ where: { email: adminEmail } });
+
+  if (!existingAdmin) {
+    await prisma.user.create({
+      data: {
+        name: 'Dr. Elena Rusu',
+        email: adminEmail,
+        department: 'Administrator resurse',
+        role: 'ADMIN',
+      },
+    });
+  }
+
+  if (initialAdminPassword && !isValidPassword(initialAdminPassword)) {
+    throw new Error('INITIAL_ADMIN_PASSWORD must contain at least 12 characters.');
+  }
+  if (initialAdminPassword && !existingAdmin?.passwordHash) {
+    await prisma.user.update({
+      where: { email: adminEmail },
+      data: {
+        passwordHash: await hashPassword(initialAdminPassword),
+        mustChangePassword: true,
+      },
+    });
+  } else if (!initialAdminPassword && !existingAdmin?.passwordHash) {
+    console.warn(
+      'Initial admin has no password. Set INITIAL_ADMIN_PASSWORD and run the database seed to bootstrap it.'
+    );
+  }
+
+  const demoPasswordHash = await hashPassword(demoUserPassword);
+  await prisma.user.updateMany({
+    where: {
+      email: { in: demoStudentEmails },
+      role: 'STUDENT',
+      passwordHash: null,
+    },
+    data: { passwordHash: demoPasswordHash, mustChangePassword: false },
+  });
+
   const existingResources = await prisma.resource.count();
   if (existingResources > 0) return;
+  const demoDates = getUpcomingWeekdays(5);
 
   const andrei = await prisma.user.create({
     data: {
@@ -11,6 +80,7 @@ async function main() {
       email: 'andrei.popescu@student.usv.ro',
       department: 'Facultatea de Inginerie',
       role: 'STUDENT',
+      passwordHash: demoPasswordHash,
     },
   });
 
@@ -20,6 +90,7 @@ async function main() {
       email: 'maria.ionescu@student.usv.ro',
       department: 'Ingineria materialelor',
       role: 'STUDENT',
+      passwordHash: demoPasswordHash,
     },
   });
 
@@ -29,6 +100,7 @@ async function main() {
       email: 'radu.munteanu@student.usv.ro',
       department: 'Chimie aplicată',
       role: 'STUDENT',
+      passwordHash: demoPasswordHash,
     },
   });
 
@@ -38,6 +110,7 @@ async function main() {
       email: 'ioana.stefanescu@student.usv.ro',
       department: 'Inginerie electrică',
       role: 'STUDENT',
+      passwordHash: demoPasswordHash,
     },
   });
 
@@ -47,6 +120,7 @@ async function main() {
       email: 'vlad.danila@student.usv.ro',
       department: 'Informatică',
       role: 'STUDENT',
+      passwordHash: demoPasswordHash,
     },
   });
 
@@ -56,15 +130,7 @@ async function main() {
       email: 'anamaria.cretu@student.usv.ro',
       department: 'Chimie aplicată',
       role: 'STUDENT',
-    },
-  });
-
-  await prisma.user.create({
-    data: {
-      name: 'Dr. Elena Rusu',
-      email: 'elena.rusu@usv.ro',
-      department: 'Administrator resurse',
-      role: 'ADMIN',
+      passwordHash: demoPasswordHash,
     },
   });
 
@@ -180,23 +246,23 @@ async function main() {
 
   await prisma.booking.createMany({
     data: [
-      { userId: vlad.id, resourceId: cluster.id, date: '2026-10-26', startHour: 9, endHour: 10, purpose: 'Simulare rețele neuronale', status: 'APPROVED' },
-      { userId: vlad.id, resourceId: cluster.id, date: '2026-10-26', startHour: 13, endHour: 14, purpose: 'Analiză set date meteo', status: 'APPROVED' },
-      { userId: maria.id, resourceId: cluster.id, date: '2026-10-27', startHour: 8, endHour: 9, purpose: 'Modelare moleculară', status: 'APPROVED' },
-      { userId: maria.id, resourceId: cluster.id, date: '2026-10-27', startHour: 9, endHour: 10, purpose: 'Modelare moleculară', status: 'APPROVED' },
-      { userId: radu.id, resourceId: cluster.id, date: '2026-10-27', startHour: 12, endHour: 13, purpose: 'Calcul cuantic', status: 'APPROVED' },
-      { userId: ioana.id, resourceId: cluster.id, date: '2026-10-28', startHour: 12, endHour: 13, purpose: 'Simulare circuite', status: 'APPROVED' },
-      { userId: anamaria.id, resourceId: cluster.id, date: '2026-10-28', startHour: 15, endHour: 16, purpose: 'Procesare imagini', status: 'APPROVED' },
-      { userId: vlad.id, resourceId: cluster.id, date: '2026-10-29', startHour: 10, endHour: 11, purpose: 'Antrenare model NLP', status: 'APPROVED' },
-      { userId: maria.id, resourceId: cluster.id, date: '2026-10-29', startHour: 11, endHour: 12, purpose: 'Analiză statistică', status: 'APPROVED' },
-      { userId: radu.id, resourceId: cluster.id, date: '2026-10-30', startHour: 8, endHour: 9, purpose: 'Simulare CFD', status: 'APPROVED' },
+      { userId: vlad.id, resourceId: cluster.id, date: demoDates[0], startHour: 9, endHour: 10, purpose: 'Simulare rețele neuronale', status: 'APPROVED' },
+      { userId: vlad.id, resourceId: cluster.id, date: demoDates[0], startHour: 13, endHour: 14, purpose: 'Analiză set date meteo', status: 'APPROVED' },
+      { userId: maria.id, resourceId: cluster.id, date: demoDates[1], startHour: 8, endHour: 9, purpose: 'Modelare moleculară', status: 'APPROVED' },
+      { userId: maria.id, resourceId: cluster.id, date: demoDates[1], startHour: 9, endHour: 10, purpose: 'Modelare moleculară', status: 'APPROVED' },
+      { userId: radu.id, resourceId: cluster.id, date: demoDates[1], startHour: 12, endHour: 13, purpose: 'Calcul cuantic', status: 'APPROVED' },
+      { userId: ioana.id, resourceId: cluster.id, date: demoDates[2], startHour: 12, endHour: 13, purpose: 'Simulare circuite', status: 'APPROVED' },
+      { userId: anamaria.id, resourceId: cluster.id, date: demoDates[2], startHour: 15, endHour: 16, purpose: 'Procesare imagini', status: 'APPROVED' },
+      { userId: vlad.id, resourceId: cluster.id, date: demoDates[3], startHour: 10, endHour: 11, purpose: 'Antrenare model NLP', status: 'APPROVED' },
+      { userId: maria.id, resourceId: cluster.id, date: demoDates[3], startHour: 11, endHour: 12, purpose: 'Analiză statistică', status: 'APPROVED' },
+      { userId: radu.id, resourceId: cluster.id, date: demoDates[4], startHour: 8, endHour: 9, purpose: 'Simulare CFD', status: 'APPROVED' },
 
-      { userId: andrei.id, resourceId: sem.id, date: '2026-10-28', startHour: 12, endHour: 14, purpose: 'Analiză microstructură aliaje pentru lucrarea de licență.', status: 'PENDING' },
-      { userId: maria.id, resourceId: sem.id, date: '2026-10-27', startHour: 9, endHour: 11, purpose: 'Caracterizare nanoparticule oxidice.', status: 'PENDING' },
-      { userId: radu.id, resourceId: ftir.id, date: '2026-10-27', startHour: 13, endHour: 15, purpose: 'Identificare grupe funcționale polimeri.', status: 'PENDING' },
-      { userId: ioana.id, resourceId: daq.id, date: '2026-10-28', startHour: 8, endHour: 10, purpose: 'Achiziție semnale senzori piezoelectrici.', status: 'PENDING' },
-      { userId: vlad.id, resourceId: cluster.id, date: '2026-10-29', startHour: 10, endHour: 14, purpose: 'Antrenare rețea convoluțională pe set date medicale.', status: 'PENDING' },
-      { userId: anamaria.id, resourceId: ftir.id, date: '2026-10-30', startHour: 11, endHour: 13, purpose: 'Analiză spectrofotometrică probe sol.', status: 'PENDING' },
+      { userId: andrei.id, resourceId: sem.id, date: demoDates[2], startHour: 12, endHour: 14, purpose: 'Analiză microstructură aliaje pentru lucrarea de licență.', status: 'PENDING' },
+      { userId: maria.id, resourceId: sem.id, date: demoDates[1], startHour: 9, endHour: 11, purpose: 'Caracterizare nanoparticule oxidice.', status: 'PENDING' },
+      { userId: radu.id, resourceId: ftir.id, date: demoDates[1], startHour: 13, endHour: 15, purpose: 'Identificare grupe funcționale polimeri.', status: 'PENDING' },
+      { userId: ioana.id, resourceId: daq.id, date: demoDates[2], startHour: 8, endHour: 10, purpose: 'Achiziție semnale senzori piezoelectrici.', status: 'PENDING' },
+      { userId: vlad.id, resourceId: cluster.id, date: demoDates[3], startHour: 14, endHour: 16, purpose: 'Antrenare rețea convoluțională pe set date medicale.', status: 'PENDING' },
+      { userId: anamaria.id, resourceId: ftir.id, date: demoDates[4], startHour: 11, endHour: 13, purpose: 'Analiză spectrofotometrică probe sol.', status: 'PENDING' },
     ],
   });
 
