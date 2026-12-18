@@ -1,5 +1,9 @@
 # Backend
 
+## Documentație tehnică
+
+Ghidurile detaliate pentru implementare sunt organizate în [backend/docs/](./docs/README.md): arhitectură și rute API, autentificare, resurse, rezervări, baza de date, configurare și verificări.
+
 ## Local development
 
 1. Copy `.env.example` to `.env`. For local Podman Compose development, a missing or too-short `JWT_SECRET` is replaced at startup with a random, ephemeral secret; existing sessions expire when the API container restarts. For other environments, configure a unique `JWT_SECRET` of at least 32 bytes. Set `INITIAL_ADMIN_PASSWORD` (at least 12 characters) to enable the initial administrator account.
